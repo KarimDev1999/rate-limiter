@@ -1,0 +1,35 @@
+server:
+  grpc_port: 50051
+  http_port: 8081
+  backend: memory
+  redis:
+    addr: "localhost:6379"
+    password: ""
+    db: 0
+  cluster:
+    enabled: false
+    node_name: ""
+    bind_addr: "0.0.0.0"
+    bind_port: 7946
+    join_addrs: []
+
+rules:
+  - name: default
+    limit: 100
+    window: 1s
+    algorithm: token_bucket
+
+  - name: strict
+    limit: 10
+    window: 1m
+    algorithm: fixed_window
+
+  - name: burst
+    limit: 1000
+    window: 1m
+    algorithm: sliding_window
+
+  - name: api_analytics
+    limit: 5000
+    window: 1m
+    algorithm: token_bucket

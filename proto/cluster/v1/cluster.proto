@@ -1,0 +1,25 @@
+syntax = "proto3";
+
+package cluster.v1;
+
+option go_package = "rate-limiter/proto/cluster/v1;clusterv1";
+
+service ClusterService {
+  rpc NodeCheck(NodeCheckRequest) returns (NodeCheckResponse);
+}
+
+message NodeCheckRequest {
+  string key = 1;
+  string rule = 2;
+  int64 cost = 3;
+  int64 limit = 4;
+  int64 window_ms = 5;
+  string algorithm = 6;
+}
+
+message NodeCheckResponse {
+  bool allowed = 1;
+  int64 remaining = 2;
+  int64 retry_after_ms = 3;
+  int64 limit = 4;
+}

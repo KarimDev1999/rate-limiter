@@ -1,0 +1,116 @@
+version: '3.8'
+
+services:
+  rate-limiter-1:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    ports:
+      - "8081:8081"
+      - "50051:50051"
+    volumes:
+      - ../config/cluster.yaml:/root/config/config.yaml
+    environment:
+      - NODE_NAME=node-1
+    command: ["./rate-limiter"]
+    networks:
+      cluster-net:
+        ipv4_address: 172.20.0.2
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  rate-limiter-2:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    ports:
+      - "8082:8081"
+      - "50052:50051"
+    volumes:
+      - ../config/cluster.yaml:/root/config/config.yaml
+    environment:
+      - NODE_NAME=node-2
+    depends_on:
+      - rate-limiter-1
+    networks:
+      cluster-net:
+        ipv4_address: 172.20.0.3
+
+  rate-limiter-3:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    ports:
+      - "8083:8081"
+      - "50053:50051"
+    volumes:
+      - ../config/cluster.yaml:/root/config/config.yaml
+    environment:
+      - NODE_NAME=node-3
+    depends_on:
+      - rate-limiter-1
+    networks:
+      cluster-net:
+        ipv4_address: 172.20.0.4
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    networks:
+      cluster-net:
+        ipv4_address: 172.20.0.5
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  prometheus:
+    image: prom/prometheus:latest
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus-data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/usr/share/prometheus/console_libraries'
+      - '--web.console.templates=/usr/share/prometheus/consoles'
+    depends_on:
+      - rate-limiter-1
+      - rate-limiter-2
+      - rate-limiter-3
+    networks:
+      cluster-net:
+        ipv4_address: 172.20.0.10
+
+  grafana:
+    image: grafana/grafana:latest
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning
+      - ./grafana/dashboards:/var/lib/grafana/dashboards
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    networks:
+      cluster-net:
+        ipv4_address: 172.20.0.11
+
+networks:
+  cluster-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
+
+volumes:
+  prometheus-data:
+  grafana-data:
